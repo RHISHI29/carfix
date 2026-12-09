@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CarFix — Diagnose. Understand. Repair.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0b; --panel: #121214; --line: rgba(255,255,255,.12); --text: #f4f4f5; --muted: #8e8e95;
+    --light: #f2f2ef; --ink: #0a0a0b; --ink-muted: #5f5f66; --ink-line: rgba(0,0,0,.12);
+    --alert: #e0362c; --ok: #3fae6b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); font-weight: 300; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .eyebrow { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 40px; }
+  @media (max-width: 800px) { .wrap { padding: 0 20px; } }
+
+  /* NAV */
+  nav { position: fixed; inset: 0 0 auto 0; height: 68px; z-index: 50; display: flex; align-items: center; transition: background .3s;
+        background: linear-gradient(to bottom, rgba(10,10,11,.85), rgba(10,10,11,0)); }
+  nav.solid { background: rgba(10,10,11,.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  nav .wrap { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-weight: 600; letter-spacing: .42em; font-size: 15px; text-decoration: none; }
+  .links { display: flex; gap: 36px; }
+  .links a { text-decoration: none; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #cfcfd3; }
+  .links a:hover { color: #fff; }
+  @media (max-width: 800px) { .links { display: none; } }
+
+  /* BUTTONS & FIELDS */
+  .btn { display: inline-flex; align-items: center; gap: 14px; background: #fff; color: #000; border: 1px solid #fff; padding: 16px 28px;
+         font: 500 12px Inter, sans-serif; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; transition: all .2s; }
+  .btn:hover { background: transparent; color: #fff; }
+  .btn.dark { background: #000; color: #fff; border-color: #000; }
+  .btn.dark:hover { background: transparent; color: #000; }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn .arr { transition: transform .2s; } .btn:hover .arr { transform: translateX(4px); }
+  .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .field span { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .field select, .field input { background: transparent; color: inherit; border: none; border-bottom: 1px solid rgba(255,255,255,.35); padding: 10px 0;
+         font: 300 18px Inter, sans-serif; outline: none; border-radius: 0; appearance: none; -webkit-appearance: none; }
+  .field select { background-image: linear-gradient(45deg, transparent 50%, #aaa 50%), linear-gradient(135deg, #aaa 50%, transparent 50%);
+         background-position: calc(100% - 10px) 55%, calc(100% - 5px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 24px; }
+  .field select:focus, .field input:focus { border-bottom-color: #fff; }
+  .field select option { color: #000; }
+  .field select:disabled { opacity: .4; }
+
+  /* HERO */
+  .hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; padding: 120px 0 70px; position: relative; overflow: hidden;
+          background: radial-gradient(ellipse 80% 60% at 70% 40%, #26272c 0%, #0a0a0b 70%); }
+  .hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 34%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.15), transparent); }
+  .hero h1 { font-size: clamp(48px, 8vw, 112px); font-weight: 200; line-height: .98; letter-spacing: -.03em; margin: 18px 0 26px; }
+  .hero h1 em { font-style: normal; color: var(--muted); }
+  .hero p.lead { max-width: 520px; color: #b9b9be; font-size: 17px; line-height: 1.6; margin: 0 0 56px; }
+  .selector { display: grid; grid-template-columns: 120px 1fr 1.4fr auto; gap: 32px; align-items: end; padding-top: 28px; border-top: 1px solid var(--line); position: relative; z-index: 1; }
+  .vinrow { display: flex; gap: 24px; align-items: end; margin-top: 26px; position: relative; z-index: 1; }
+  .vinrow .field { width: 320px; } .vinrow .field input { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+  .linkbtn { background: none; border: none; color: #fff; font: 500 11px Inter; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; padding: 10px 0; border-bottom: 1px solid #fff; }
+  .linkbtn:disabled { opacity: .35; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 14px; min-height: 18px; position: relative; z-index: 1; }
+  @media (max-width: 900px) { .selector { grid-template-columns: 1fr 1fr; } .vinrow { flex-wrap: wrap; } .vinrow .field { width: 100%; } }
+
+  /* SHOWROOM */
+  .showroom { padding: 120px 0 100px; background: #0d0d0f; }
+  .sr-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; margin-bottom: 36px; }
+  .sr-head h2 { font-size: clamp(34px, 5vw, 64px); font-weight: 200; margin: 12px 0 0; letter-spacing: -.02em; }
+  .sr-grid { display: grid; grid-template-columns: 1fr 340px; gap: 48px; }
+  @media (max-width: 1000px) { .sr-grid { grid-template-columns: 1fr; } }
+  #viewer { position: relative; height: 600px; background: radial-gradient(ellipse at 50% 35%, #2b2c31 0%, #0d0d0f 75%); overflow: hidden; }
+  #viewer canvas { display: block; }
+  #viewer .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; letter-spacing: .18em; text-transform: uppercase; pointer-events: none; }
+  #hoverLabel { position: absolute; left: 24px; bottom: 22px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #fff; opacity: 0; transition: opacity .15s; }
+  .zoom { position: absolute; top: 20px; right: 20px; display: flex; flex-direction: column; border: 1px solid var(--line); }
+  .zoom button { width: 40px; height: 40px; background: rgba(10,10,11,.6); color: #fff; border: none; border-bottom: 1px solid var(--line); font: 300 20px Inter, sans-serif; cursor: pointer; }
+  .zoom button:last-child { border-bottom: none; font-size: 16px; }
+  .zoom button:hover { background: #fff; color: #000; }
+  .currency { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .currency .field { color: var(--ink); min-width: 230px; }
+  .currency .field span { color: var(--ink-muted); }
+  .currency .field select { border-bottom-color: var(--ink); font-size: 16px; }
+  .hint { position: absolute; right: 24px; bottom: 22px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .spec { border-top: 1px solid var(--line); }
+  .spec .field { padding: 18px 0 2px; }
+  .spec .field select { font-size: 16px; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 14px 0 34px; }
+  .legend { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); max-height: 300px; overflow: auto; }
+  .legend li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: #cfcfd3; cursor: pointer; }
+  .legend li:hover, .legend li.on { color: #fff; }
+  .legend .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* LIGHT SECTIONS */
+  .light { background: var(--light); color: var(--ink); }
+  .light .eyebrow { color: var(--ink-muted); }
+  .diag { padding: 120px 0; }
+  .diag-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 80px; }
+  @media (max-width: 1000px) { .diag-grid { grid-template-columns: 1fr; gap: 50px; } }
+  .diag h2, .results h2 { font-size: clamp(34px, 4.5vw, 56px); font-weight: 200; letter-spacing: -.02em; margin: 14px 0 36px; line-height: 1.05; }
+  textarea { width: 100%; min-height: 130px; border: none; border-bottom: 1px solid var(--ink); background: transparent; font: 300 24px/1.4 Inter, sans-serif; color: var(--ink); resize: vertical; outline: none; padding: 0 0 14px; }
+  textarea::placeholder { color: #a3a3a8; }
+  textarea:disabled { opacity: .45; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 36px; }
+  .chip { border: 1px solid var(--ink-line); padding: 9px 16px; font-size: 13px; cursor: pointer; transition: all .2s; background: none; font-family: inherit; color: var(--ink); }
+  .chip:hover { border-color: var(--ink); }
+  .known { border-top: 1px solid var(--ink); padding-top: 22px; }
+  .known h3 { font-size: 22px; font-weight: 300; margin: 10px 0 18px; }
+  .known .num { font-size: 56px; font-weight: 200; line-height: 1; }
+  .known ul { list-style: none; padding: 0; margin: 0; }
+  .known li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--ink-line); font-size: 13px; }
+  .known li b { font-weight: 500; }
+  .known .recall { display: block; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+  .muted-ink { color: var(--ink-muted); font-size: 13px; }
+
+  .results { padding: 0 0 120px; }
+  .rhead { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 20px; border-top: 1px solid var(--ink); padding-top: 70px; }
+  .cause { display: grid; grid-template-columns: 110px 1fr; gap: 30px; padding: 48px 0; border-bottom: 1px solid var(--ink-line); }
+  @media (max-width: 800px) { .cause { grid-template-columns: 1fr; gap: 10px; } }
+  .cause .n { font-size: 64px; font-weight: 200; line-height: 1; color: #b4b4b8; }
+  .cause h3 { font-size: 28px; font-weight: 300; margin: 0 0 10px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .pill { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; padding: 6px 10px; border: 1px solid var(--ink); font-weight: 500; }
+  .pill.top { background: var(--ink); color: #fff; }
+  .cause p { font-size: 16px; line-height: 1.65; color: #333; max-width: 760px; margin: 0 0 8px; }
+  .loc { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--alert); margin-bottom: 24px; font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-muted); font-weight: 500; padding: 10px 0; border-bottom: 1px solid var(--ink); }
+  td { padding: 16px 0; border-bottom: 1px solid var(--ink-line); vertical-align: top; }
+  .r { text-align: right; white-space: nowrap; }
+  .opt { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); margin-top: 4px; }
+  td a { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid; padding-bottom: 2px; }
+  .total td { border-bottom: none; padding-top: 22px; }
+  .total .big { font-size: 30px; font-weight: 300; }
+  .dealer { margin-top: 80px; padding-top: 60px; border-top: 1px solid var(--ink); }
+  .dealer-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 20px; }
+  .dealer h2 { margin-bottom: 14px; }
+  .brandlink { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid; padding-bottom: 4px; font-weight: 500; }
+  .dealer-search { display: flex; align-items: end; gap: 26px; flex-wrap: wrap; }
+  .dealer-search .field { width: 300px; color: var(--ink); }
+  .dealer-search .field span { color: var(--ink-muted); }
+  .dealer-search .field input { border-bottom-color: var(--ink); font-size: 16px; }
+  .linkbtn.ink { color: var(--ink); border-bottom-color: var(--ink); }
+  .dl { display: grid; grid-template-columns: 1fr auto; gap: 24px; padding: 28px 0; border-bottom: 1px solid var(--ink-line); align-items: center; }
+  .dl:first-child { border-top: 1px solid var(--ink-line); margin-top: 30px; }
+  .dl h3 { font-size: 22px; font-weight: 300; margin: 0 0 6px; }
+  .dl .addr { font-size: 14px; color: var(--ink-muted); line-height: 1.5; }
+  .dl .dist { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; font-weight: 500; margin-bottom: 8px; }
+  .dl .acts { display: flex; gap: 22px; flex-wrap: wrap; justify-content: flex-end; align-items: center; white-space: nowrap; }
+  .dl .acts a { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid; padding-bottom: 2px; font-weight: 500; }
+  .dl .acts a.primary { background: var(--ink); color: #fff; padding: 12px 18px; border: none; }
+  @media (max-width: 700px) { .dl { grid-template-columns: 1fr; } .dl .acts { justify-content: flex-start; } }
+  .disclaimer { font-size: 12px; color: var(--ink-muted); margin-top: 40px; line-height: 1.6; max-width: 720px; }
+  .hidden { display: none !important; }
+
+  footer { padding: 60px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<nav id="nav"><div class="wrap">
+  <a class="logo" href="#top">CARFIX</a>
+  <div class="links"><a href="#showroom">Your vehicle</a><a href="#diagnose">Diagnose</a><a href="#results">Parts</a></div>
+  <a class="linkbtn" href="#top" style="text-decoration:none">Start</a>
+</div></nav>
+
+<!-- HERO / VEHICLE SELECTION -->
+<header class="hero" id="top"><div class="wrap">
+  <div class="eyebrow">Vehicle diagnostics</div>
+  <h1>Diagnose.<br><em>Understand.</em><br>Repair.</h1>
+  <p class="lead">Tell us what car you drive and what it's doing. We'll show you where the problem is, what caused it, and which parts you need, with prices.</p>
+  <div class="selector">
+    <label class="field"><span>Year</span><select id="year"></select></label>
+    <label class="field"><span>Make</span><select id="make"></select></label>
+    <label class="field"><span>Model</span><select id="model" disabled><option>—</option></select></label>
+    <button class="btn" id="loadCar" disabled>Load vehicle <span class="arr">→</span></button>
+  </div>
+  <div class="vinrow">
+    <label class="field"><span>Or decode by VIN (most accurate)</span><input id="vin" maxlength="17" placeholder="17-character VIN"></label>
+    <button class="linkbtn" id="decodeVin" disabled>Decode VIN</button>
+  </div>
+  <div class="status" id="status">Model data from the NHTSA vehicle database.</div>
+</div></header>
+
+<!-- SHOWROOM / 3D -->
+<section class="showroom" id="showroom"><div class="wrap">
+  <div class="sr-head">
+    <div><div class="eyebrow">Your vehicle</div><h2 id="carName">No vehicle loaded</h2></div>
+    <div class="eyebrow" id="carSub"></div>
+  </div>
+  <div class="sr-grid">
+    <div id="viewer"><div class="empty" id="viewerEmpty">Select a vehicle above</div><div id="hoverLabel"></div><div class="hint">Drag to rotate · Scroll to zoom</div>
+      <div class="zoom"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="zoomReset" title="Reset view">⟲</button></div></div>
+    <aside>
+      <div class="eyebrow">Configuration</div>
+      <div class="spec">
+        <label class="field"><span>Body</span><select id="cfgBody">
+          <option value="sedan">Sedan</option><option value="hatch">Hatchback</option><option value="coupe">Coupe / Sports car</option>
+          <option value="suv">SUV / Crossover</option><option value="truck">Pickup truck</option></select></label>
+        <label class="field"><span>Powertrain</span><select id="cfgPower">
+          <option value="gas">Gasoline</option><option value="diesel">Diesel</option><option value="hybrid">Hybrid</option>
+          <option value="phev">Plug-in hybrid</option><option value="ev">Fully electric</option></select></label>
+        <label class="field"><span>Engine location</span><select id="cfgEngine">
+          <option value="front">Front</option><option value="mid">Mid (behind seats)</option><option value="rear">Rear</option></select></label>
+        <label class="field"><span>Drive</span><select id="cfgDrive">
+          <option value="fwd">Front-wheel drive</option><option value="rwd">Rear-wheel drive</option><option value="awd">All / four-wheel drive</option></select></label>
+      </div>
+      <p class="note" id="cfgNote">The layout is detected automatically. Change it here if it's wrong.</p>
+      <div class="eyebrow">Components</div>
+      <ul class="legend" id="legend"></ul>
+    </aside>
+  </div>
+</div></section>
+
+<!-- DIAGNOSE -->
+<section class="light diag" id="diagnose"><div class="wrap diag-grid">
+  <div>
+    <div class="eyebrow">Step 02 — Symptoms</div>
+    <h2>What is your car doing?</h2>
+    <textarea id="problem" placeholder="Load a vehicle first" disabled></textarea>
+    <div class="chips" id="examples"></div>
+    <button class="btn dark" id="diagnose-btn" disabled>Diagnose <span class="arr">→</span></button>
+  </div>
+  <div class="known">
+    <div class="eyebrow">Known issues · NHTSA live data</div>
+    <div id="recalls" class="muted-ink" style="margin-top:16px">Recalls and owner complaints for your vehicle will appear here.</div>
+  </div>
+</div></section>
+
+<!-- RESULTS -->
+<section class="light results hidden" id="results"><div class="wrap">
+  <div class="rhead">
+    <div><div class="eyebrow">Step 03 — Diagnosis</div><h2 style="margin-bottom:0">Likely causes &amp; parts</h2></div>
+    <div class="currency">
+      <label class="field"><span>Currency</span><select id="currency"></select></label>
+      <div class="muted-ink" id="rateNote"></div>
+    </div>
+  </div>
+  <div class="muted-ink" id="resultsMeta" style="margin-top:18px"></div>
+  <div id="resultsBody"></div>
+
+  <div class="dealer" id="dealer">
+    <div class="dealer-head">
+      <div><div class="eyebrow">Step 04 — Get it fixed</div><h2 id="dealerTitle">Find a dealer near you</h2></div>
+      <a class="brandlink" id="brandSite" href="#" target="_blank" rel="noopener">Official website ↗</a>
+    </div>
+    <p class="muted-ink" style="margin:0 0 26px">Genuine parts and factory-trained technicians. Share your location or enter a city or postcode.</p>
+    <div class="dealer-search">
+      <button class="btn dark" id="useLoc">Use my location <span class="arr">→</span></button>
+      <span class="muted-ink">or</span>
+      <label class="field"><span>City or postcode</span><input id="place" placeholder="e.g. Austin, TX or SW1A 1AA"></label>
+      <button class="linkbtn ink" id="placeGo">Search</button>
+    </div>
+    <div id="dealerStatus" class="muted-ink" style="margin-top:18px"></div>
+    <div id="dealerList"></div>
+  </div>
+  <p class="disclaimer">Estimates only. Part prices are typical aftermarket ranges and do not include labour. Always confirm with an inspection before buying parts. High-voltage hybrid and EV systems should only be serviced by trained technicians.</p>
+</div></section>
+
+<footer><div class="wrap"><span class="logo" style="font-size:12px">CARFIX</span><span>Draft build · Vehicle data: NHTSA</span></div></footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+addEventListener('scroll', () => $('nav').classList.toggle('solid', scrollY > 40));
+
+/* =========================================================
+   1. VEHICLE SELECTION (NHTSA vPIC)
+   ========================================================= */
+const MAKES = ['Acura','Audi','BMW','Buick','Cadillac','Chevrolet','Chrysler','Dodge','Ford','Genesis','GMC','Honda','Hyundai','Infiniti','Jeep','Kia','Lexus','Lincoln','Mazda','Mercedes-Benz','MINI','Mitsubishi','Nissan','Polestar','Porsche','Ram','Rivian','Subaru','Tesla','Toyota','Volkswagen','Volvo'];
+const LUXURY = ['Acura','Audi','BMW','Cadillac','Genesis','Infiniti','Lexus','Lincoln','Mercedes-Benz','Polestar','Porsche','Rivian','Tesla','Volvo'];
+const yearSel = $('year'), makeSel = $('make'), modelSel = $('model');
+const thisYear = new Date().getFullYear();
+yearSel.innerHTML = '<option value="">—</option>' + Array.from({ length: 40 }, (_, i) => thisYear + 1 - i).map(y => `<option>${y}</option>`).join('');
+makeSel.innerHTML = '<option value="">—</option>' + MAKES.map(m => `<option>${m}</option>`).join('');
+let vehicle = null, cfg = null;
+
+async function loadModels() {
+  const y = yearSel.value, m = makeSel.value;
+  modelSel.disabled = true; $('loadCar').disabled = true;
+  if (!y || !m) return;
+  modelSel.innerHTML = '<option>Loading…</option>';
+  try {
+    const data = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(m)}/modelyear/${y}?format=json`).then(r => r.json());
+    const models = [...new Set(data.Results.map(x => x.Model_Name))].sort();
+    if (!models.length) throw 0;
+    modelSel.innerHTML = '<option value="">—</option>' + models.map(x => `<option>${x}</option>`).join('');
+    modelSel.disabled = false;
+    $('status').textContent = `${models.length} models found for ${y} ${m}.`;
+  } catch { modelSel.innerHTML = '<option value="">Unavailable</option>'; $('status').textContent = 'Could not reach the NHTSA database. Try again.'; }
+}
+yearSel.onchange = loadModels; makeSel.onchange = loadModels;
+modelSel.onchange = () => $('loadCar').disabled = !modelSel.value;
+$('vin').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, ''); $('decodeVin').disabled = e.target.value.length !== 17; };
+
+$('loadCar').onclick = () => {
+  const v = { year: yearSel.value, make: makeSel.value, model: modelSel.value };
+  setVehicle(v, detectConfig(v), 'Layout detected from the model name. Change it above if it\'s wrong, or decode your VIN for an exact match.');
+};
+
+$('decodeVin').onclick = async () => {
+  $('status').textContent = 'Decoding VIN…';
+  try {
+    const r = (await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${$('vin').value}?format=json`).then(r => r.json())).Results[0];
+    if (!r.Make || !r.Model) throw 0;
+    const make = MAKES.find(m => m.toLowerCase() === r.Make.toLowerCase()) || r.Make[0] + r.Make.slice(1).toLowerCase();
+    const v = { year: r.ModelYear, make, model: r.Model + (r.Trim ? ` ${r.Trim}` : '') };
+    const c = detectConfig(v);
+    const bc = (r.BodyClass || '').toLowerCase(), el = (r.ElectrificationLevel || '').toUpperCase(), fuel = (r.FuelTypePrimary || '').toLowerCase(), dt = (r.DriveType || '').toUpperCase();
+    if (bc.includes('pickup')) c.body = 'truck'; else if (/sport utility|crossover|minivan|van/.test(bc)) c.body = 'suv';
+    else if (/coupe|convertible|roadster/.test(bc)) c.body = 'coupe'; else if (bc.includes('hatchback')) c.body = 'hatch'; else if (bc) c.body = 'sedan';
+    if (el.includes('BEV') || fuel === 'electric') c.power = 'ev'; else if (el.includes('PHEV')) c.power = 'phev'; else if (el.includes('HEV')) c.power = 'hybrid'; else if (fuel.includes('diesel')) c.power = 'diesel'; else if (fuel) c.power = 'gas';
+    if (/4WD|AWD|4X4|ALL/.test(dt)) c.drive = 'awd'; else if (/RWD|REAR/.test(dt)) c.drive = 'rwd'; else if (/FWD|FRONT/.test(dt)) c.drive = 'fwd';
+    if (c.power === 'ev') c.engine = 'front';
+    setVehicle(v, c, `Decoded from VIN: ${[r.BodyClass, r.ElectrificationLevel || r.FuelTypePrimary, r.DriveType].filter(Boolean).join(' · ')}.`);
+    $('status').textContent = `VIN decoded: ${v.year} ${v.make} ${v.model}.`;
+  } catch { $('status').textContent = 'Could not decode that VIN. Check it and try again.'; }
+};
+
+/* Guess layout from make / model name (VIN decode is more accurate) */
+function detectConfig({ make, model, year }) {
+  const m = ` ${model.toLowerCase()} `, y = +year, has = re => re.test(m);
+  const c = { body: 'sedan', power: 'gas', engine: 'front', drive: 'fwd' };
+  if (make === 'Tesla' || make === 'Polestar' || make === 'Rivian' || has(/\b(ev|electric|e-tron|leaf|bolt|ioniq [56]|taycan|eq[sebac]\w*|i[3-7]|ix|mach-e|lightning|id\.\s?\d|lyriq|ariya|bz4x|ev[3-9]|solterra|prologue|rz|e-golf|cybertruck|hummer)\b/)) c.power = 'ev';
+  else if (has(/plug-in|prime|4xe|e-hybrid|phev|energi|clarity|\d{2,3}e\b/)) c.power = 'phev';
+  else if (has(/hybrid|prius|insight|ioniq|niro|\d{3}h\b/)) c.power = 'hybrid';
+  else if (has(/diesel|tdi|duramax|cummins|power ?stroke|bluetec|\d{3}d\b/)) c.power = 'diesel';
+
+  if (make === 'Ram' || has(/f-?\d50|silverado|sierra|tacoma|tundra|ranger|colorado|canyon|frontier|titan|ridgeline|gladiator|maverick|santa cruz|cybertruck|lightning|r1t|\b[1-3]500\b/)) c.body = 'truck';
+  else if (has(/cr-v|hr-v|pilot|passport|rav4|highlander|4runner|sequoia|explorer|expedition|escape|edge|bronco|tahoe|suburban|equinox|traverse|blazer|trax|yukon|acadia|terrain|wrangler|cherokee|compass|renegade|durango|\bx[1-7]\b|\bq[3-8]|\bgl[abces]|cayenne|macan|\b[rngul]x\b|cx-|rogue|murano|pathfinder|armada|kicks|tucson|santa fe|palisade|kona|telluride|sorento|sportage|seltos|forester|outback|ascent|crosstrek|tiguan|atlas|xc\d0|model [xy]|escalade|xt[456]|navigator|aviator|nautilus|corsair|mdx|rdx|\bqx|id\.4|mach-e|ev9|bz4x|lyriq|ariya|solterra|enclave|encore|envision|gv\d0|r1s|countryman|sienna|odyssey|pacifica|carnival/)) c.body = 'suv';
+  else if (has(/911|718|boxster|cayman|corvette|mustang|camaro|challenger|brz|\b86\b|supra|miata|mx-5|\bz4\b|\d{3}z\b|\brc\b|\blc\b|\btt\b|\br8\b|\bm[248]\b|amg gt|\bsl\b|slk|nsx|cr-z/)) c.body = 'coupe';
+  else if (has(/golf|\bfit\b|yaris|prius|bolt|leaf|cooper|hardtop|veloster|\bi3\b|hatch|fiesta|spark|ioniq|soul|gti/)) c.body = 'hatch';
+
+  if (make === 'Porsche' && has(/911/)) c.engine = 'rear';
+  else if ((make === 'Chevrolet' && has(/corvette/) && y >= 2020) || (make === 'Porsche' && has(/718|boxster|cayman/)) || has(/nsx|\br8\b/)) c.engine = 'mid';
+
+  if (has(/xdrive|4matic|quattro|awd|4wd|4x4|all4|sh-awd|4motion/) || ['Subaru', 'Audi'].includes(make) && !has(/brz/)) c.drive = 'awd';
+  else if (c.body === 'truck') c.drive = 'rwd';
+  else if (c.engine !== 'front' || ['BMW', 'Mercedes-Benz', 'Genesis', 'Tesla', 'Polestar', 'Porsche'].includes(make) || has(/mustang|camaro|challenger|charger|corvette|\b300\b|miata|mx-5|brz|\b86\b|supra|\bz4\b|\d{3}z\b|\b(is|gs|ls|rc|lc)\b|q50|q60|ct[45]|cts|ats|mach-e|ioniq [56]|ev6|id\.4/)) c.drive = 'rwd';
+  else if (c.body === 'suv') c.drive = 'awd';
+  if (c.power === 'ev' && (make === 'Rivian' || has(/taycan|e-tron|lyriq|plaid/))) c.drive = 'awd';
+  if (c.power === 'ev') c.engine = 'front';
+  return c;
+}
+
+function setVehicle(v, c, note) {
+  vehicle = v; cfg = c;
+  $('carName').textContent = `${v.year} ${v.make} ${v.model}`;
+  $('cfgNote').textContent = note;
+  syncCfgInputs(); rebuild();
+  $('problem').disabled = false; $('problem').placeholder = 'Describe it in your own words, e.g. grinding noise when I brake';
+  $('diagnose-btn').disabled = false;
+  $('results').classList.add('hidden');
+  loadRecalls();
+  $('showroom').scrollIntoView();
+}
+const cfgInputs = { body: $('cfgBody'), power: $('cfgPower'), engine: $('cfgEngine'), drive: $('cfgDrive') };
+function syncCfgInputs() { for (const k in cfgInputs) cfgInputs[k].value = cfg[k]; cfgInputs.engine.disabled = cfg.power === 'ev'; }
+for (const k in cfgInputs) cfgInputs[k].onchange = () => {
+  if (!cfg) return; cfg[k] = cfgInputs[k].value; if (cfg.power === 'ev') cfg.engine = 'front';
+  syncCfgInputs(); rebuild(); if (!$('results').classList.contains('hidden')) runDiagnosis(false);
+};
+const NAMES = { sedan: 'Sedan', hatch: 'Hatchback', coupe: 'Coupe', suv: 'SUV', truck: 'Pickup', gas: 'Gasoline', diesel: 'Diesel', hybrid: 'Hybrid', phev: 'Plug-in hybrid', ev: 'Electric', front: 'Front-engine', mid: 'Mid-engine', rear: 'Rear-engine', fwd: 'FWD', rwd: 'RWD', awd: 'AWD' };
+
+/* =========================================================
+   2. 3D MODEL — layout built from the vehicle configuration
+   ========================================================= */
+const viewer = $('viewer');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+camera.position.set(6.5, 3.2, 6.5);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(devicePixelRatio);
+viewer.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.7, 0); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
+controls.maxPolarAngle = Math.PI / 2.05; controls.minDistance = 1.2; controls.maxDistance = 30;
+renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; targetDist = null; });
+
+/* Smooth zoom: the mouse wheel / trackpad sets a target distance and the camera
+   glides to it each frame. Pinch-zoom on touch screens still uses OrbitControls. */
+let targetDist = null;
+const camDist = () => camera.position.distanceTo(controls.target);
+function zoomTo(d) { controls.autoRotate = false; targetDist = THREE.MathUtils.clamp(d, controls.minDistance, controls.maxDistance); }
+viewer.addEventListener('wheel', e => {
+  e.preventDefault(); e.stopPropagation();
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  zoomTo((targetDist ?? camDist()) * Math.exp(dy * 0.0012));
+}, { capture: true, passive: false });
+function stepZoom() {
+  if (targetDist === null) return;
+  const off = camera.position.clone().sub(controls.target), d = off.length();
+  const nd = d + (targetDist - d) * 0.12;
+  camera.position.copy(controls.target).add(off.setLength(nd));
+  if (Math.abs(targetDist - nd) < 0.002) targetDist = null;
+}
+$('zoomIn').onclick = () => zoomTo((targetDist ?? camDist()) * 0.7);
+$('zoomOut').onclick = () => zoomTo((targetDist ?? camDist()) / 0.7);
+$('zoomReset').onclick = () => { controls.target.set(0, 0.7, 0); zoomTo(9.7); };
+scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(4, 8, 5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fb4ff, 0.6); rim.position.set(-6, 3, -4); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.4, metalness: 0.2 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 3.62, 96), new THREE.MeshBasicMaterial({ color: 0x55565c }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+// Body side profiles (front of car = +x). y values are offsets above body floor.
+const BODIES = {
+  sedan: { L: 4.7, W: 1.85, r: 0.34, p: [[2.35,0],[2.35,.42],[2.15,.62],[.9,.74],[.25,1.18],[-.95,1.18],[-1.75,.8],[-2.35,.7],[-2.35,0]], ws: .9 },
+  hatch: { L: 4.25, W: 1.8, r: 0.33, p: [[2.12,0],[2.12,.44],[1.92,.64],[.95,.76],[.3,1.22],[-1.75,1.2],[-2.12,.78],[-2.12,0]], ws: .95 },
+  coupe: { L: 4.5, W: 1.9, r: 0.35, p: [[2.25,0],[2.25,.36],[2.05,.5],[.75,.6],[.05,1.0],[-.75,.98],[-2.0,.62],[-2.25,.55],[-2.25,0]], ws: .75 },
+  suv:   { L: 4.8, W: 1.95, r: 0.40, p: [[2.4,0],[2.4,.6],[2.2,.85],[1.15,.95],[.55,1.5],[-2.15,1.5],[-2.4,1.2],[-2.4,0]], ws: 1.15 },
+  truck: { L: 5.8, W: 2.0, r: 0.44, p: [[2.9,0],[2.9,.72],[2.7,.98],[1.5,1.02],[1.0,1.6],[-.35,1.6],[-.42,.98],[-2.9,.98],[-2.9,0]], ws: 1.5 },
+};
+const COLORS = { engine: 0x8a8d93, transmission: 0x6d7076, battery: 0xd9d9d9, radiator: 0x7aa7d9, alternator: 0xc59b4a, starter: 0x9b86d6, ac: 0x4fb3a6,
+  exhaust: 0x8f8a84, fuel: 0x5aa86e, brakes: 0xb8bcc2, suspension: 0xe3c04f, wheels: 0x26272b, hv_battery: 0xf08a24, motor: 0x4f8fe0, charge_port: 0x52d1c9, driveline: 0xa77b5c, def: 0x5a7be0 };
+
+let car = new THREE.Group(); scene.add(car);
+const parts = {}, pickables = [];
+let highlighted = [];
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (r, len) => new THREE.CylinderGeometry(r, r, len, 24);
+const AX = { x: [0, 0, Math.PI / 2], z: [Math.PI / 2, 0, 0], y: null };
+function addPart(zone, label, geo, pos, rot) {
+  const mat = new THREE.MeshStandardMaterial({ color: COLORS[zone], metalness: .45, roughness: .45 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(...pos); if (rot) mesh.rotation.set(...rot);
+  mesh.userData = { zone, label, base: COLORS[zone] };
+  car.add(mesh); (parts[zone] ||= []).push(mesh); pickables.push(mesh);
+}
+function shaft(zone, label, x1, x2, y, z, r = .04) { addPart(zone, label, cyl(r, Math.abs(x1 - x2)), [(x1 + x2) / 2, y, z], AX.x); }
+
+function rebuild() {
+  scene.remove(car); car = new THREE.Group(); scene.add(car);
+  for (const k in parts) delete parts[k]; pickables.length = 0; highlighted = [];
+  const B = BODIES[cfg.body], { L, W, r } = B, hL = L / 2, y0 = r * .62, fl = y0 + .1, zW = W / 2;
+  const fx = hL - (cfg.body === 'truck' ? 1.05 : .9), rx = -hL + (cfg.body === 'truck' ? 1.3 : .92);
+  const ev = cfg.power === 'ev', hyb = cfg.power === 'hybrid', phev = cfg.power === 'phev', diesel = cfg.power === 'diesel';
+  const eng = cfg.engine, drive = cfg.drive;
+
+  // shell
+  const shape = new THREE.Shape(B.p.map(([x, y]) => new THREE.Vector2(x, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: W, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 3 });
+  geo.translate(0, y0, -W / 2);
+  car.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0xbfc6d4, transparent: true, opacity: .08, roughness: .1, metalness: .2, depthWrite: false, side: THREE.DoubleSide })));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0xcfd3dc, transparent: true, opacity: .55 }));
+  car.add(edges);
+
+  // corners: wheels, brakes, suspension
+  for (const x of [fx, rx]) for (const s of [1, -1]) {
+    const z = s * (zW - .13);
+    addPart('wheels', 'Wheels & tires', cyl(r, .26), [x, r, z], AX.z);
+    addPart('brakes', 'Brake rotors & calipers', cyl(r * .68, .05), [x, r, z - s * .18], AX.z);
+    addPart('suspension', 'Struts / shocks & springs', cyl(.06, .5), [x, r + .42, z - s * .32]);
+  }
+
+  // always-present front items
+  addPart('radiator', ev ? 'Thermal management radiator' : 'Radiator & cooling system', box(.07, .45, W - .5), [hL - .2, y0 + .32, 0]);
+  addPart('ac', ev ? 'Electric A/C compressor' : 'A/C compressor', cyl(.09, .2), [hL - .45, y0 + .18, .5], AX.z);
+  const battX = (ev || eng !== 'front') ? fx + .25 : fx + .35;
+  addPart('battery', '12V battery', box(.28, .2, .22), [battX, fl + .5, zW - .45]);
+
+  if (ev) {
+    const x1 = fx - .45, x2 = rx + .45;
+    addPart('hv_battery', 'High-voltage battery pack (floor)', box(x1 - x2, .16, W - .45), [(x1 + x2) / 2, fl, 0]);
+    if (drive !== 'fwd') addPart('motor', 'Rear drive unit (motor + inverter)', cyl(.2, .55), [rx, r, 0], AX.z);
+    if (drive !== 'rwd') addPart('motor', 'Front drive unit (motor + inverter)', cyl(.18, .5), [fx, r, 0], AX.z);
+    addPart('charge_port', 'Charging port & on-board charger', box(.12, .12, .06), [-hL + .55, y0 + .62, zW + .02]);
+  } else {
+    // engine position
+    const ex = eng === 'front' ? fx + .05 : eng === 'rear' ? rx - .55 : rx + .8;
+    const longi = eng !== 'front' || drive !== 'fwd';
+    const engLabel = diesel ? 'Diesel engine (injectors, glow plugs, turbo)' : 'Engine (spark plugs, coils, injectors)';
+    addPart('engine', engLabel, longi ? box(.9, .5, .62) : box(.62, .5, .9), [ex, fl + .32, longi ? 0 : .12]);
+    // transmission
+    let tx, tEnd;
+    if (eng === 'front' && !longi) { tx = ex; addPart('transmission', 'Transaxle (transmission)', box(.42, .38, .36), [ex, fl + .22, -.55]); tEnd = ex; }
+    else if (eng === 'front') { tx = ex - .8; addPart('transmission', 'Transmission', box(.72, .34, .4), [tx, fl + .15, 0]); tEnd = tx - .36; }
+    else if (eng === 'rear') { tx = rx + .15; addPart('transmission', 'Transaxle (transmission)', box(.5, .34, .45), [tx, fl + .2, 0]); tEnd = tx + .25; }
+    else { tx = rx - .2; addPart('transmission', 'Transaxle (transmission)', box(.5, .34, .45), [tx, fl + .2, 0]); tEnd = ex + .45; }
+
+    if (hyb || phev) {
+      addPart('motor', 'Motor-generator & inverter', cyl(.17, .3), eng === 'front' && !longi ? [ex - .45, fl + .3, -.3] : [tx + (eng === 'front' ? .35 : -.3), fl + .2, 0], AX.x);
+    } else {
+      addPart('alternator', 'Alternator & serpentine belt', cyl(.09, .14), [ex + (eng === 'front' ? .35 : -.4), fl + .45, -.38], AX.z);
+      addPart('starter', 'Starter motor', cyl(.07, .28), [ex - .35 * (eng === 'front' ? 1 : -1), fl + .12, .38], AX.x);
+    }
+    // exhaust
+    const xe = eng === 'front' ? ex - .3 : ex - .2, tail = -hL + .25;
+    if (eng === 'front') {
+      addPart('exhaust', diesel ? 'Diesel particulate filter (DPF) & O2 sensors' : 'Catalytic converter & O2 sensors', cyl(.1, .45), [xe - .35, y0 + .02, .35], AX.x);
+      shaft('exhaust', 'Exhaust pipe', xe - .6, tail + .5, y0 + .02, .35, .045);
+      addPart('exhaust', 'Muffler', box(.55, .2, .32), [tail + .25, y0 + .05, .35]);
+    } else {
+      addPart('exhaust', diesel ? 'DPF & O2 sensors' : 'Catalytic converters & O2 sensors', cyl(.09, .35), [ex - .1, fl + .05, .45], AX.x);
+      addPart('exhaust', 'Muffler', box(.3, .22, W - .7), [tail + .1, y0 + .15, 0]);
+    }
+    if (diesel) addPart('def', 'DEF (AdBlue) tank', box(.35, .22, .3), [rx - .45, fl + .1, -.45]);
+    // fuel tank
+    if (eng !== 'front') addPart('fuel', 'Fuel tank & pump (front)', box(.6, .25, .9), [fx - .1, fl + .2, 0]);
+    else if (phev) addPart('fuel', 'Fuel tank & pump', box(.45, .25, 1.0), [rx - .4, fl + .15, 0]);
+    else addPart('fuel', 'Fuel tank & pump', box(.6, .24, 1.0), [rx + .65, fl + .08, -.05]);
+    // high voltage battery
+    if (hyb) addPart('hv_battery', 'Hybrid battery pack (under rear seat / trunk)', box(.5, .28, 1.1), [rx - .1, fl + .45, 0]);
+    if (phev) { const x1 = fx - .6, x2 = rx + .55; addPart('hv_battery', 'Plug-in hybrid battery (floor / tunnel)', box(x1 - x2, .15, W - .7), [(x1 + x2) / 2, fl - .02, 0]);
+      addPart('charge_port', 'Charging port & on-board charger', box(.12, .12, .06), [fx + .3, y0 + .62, zW + .02]); }
+    // driveline
+    const needRear = drive !== 'fwd', needFront = drive !== 'rwd';
+    if (eng === 'front' && needRear) {
+      shaft('driveline', 'Driveshaft & U-joints', tEnd, rx + .15, r, 0);
+      addPart('driveline', 'Rear differential', box(.3, .26, .34), [rx, r, 0]);
+      addPart('driveline', 'Rear axle shafts / CV axles', cyl(.035, W - .6), [rx, r, 0], AX.z);
+    }
+    if (needFront) addPart('driveline', 'Front CV axles', cyl(.035, W - .6), [fx, r, 0], AX.z);
+    if (needFront && (longi || eng !== 'front')) {
+      addPart('driveline', 'Front differential', box(.26, .22, .28), [fx, r, 0]);
+      shaft('driveline', 'Front driveshaft', tx, fx, r, 0);
+    }
+    if (eng !== 'front') addPart('driveline', 'Rear CV axles', cyl(.035, W - .6), [rx, r, 0], AX.z);
+  }
+
+  $('viewerEmpty').classList.add('hidden');
+  $('carSub').textContent = [NAMES[cfg.body], NAMES[cfg.power], cfg.power === 'ev' ? null : NAMES[cfg.engine], NAMES[cfg.drive]].filter(Boolean).join(' · ');
+  renderLegend();
+}
+
+function renderLegend() {
+  const seen = new Map();
+  pickables.forEach(m => { if (!seen.has(m.userData.label)) seen.set(m.userData.label, m.userData.zone); });
+  $('legend').innerHTML = [...seen].map(([label, zone]) =>
+    `<li data-zone="${zone}" data-label="${label}"><span class="dot" style="background:#${COLORS[zone].toString(16).padStart(6, '0')}"></span>${label}</li>`).join('');
+}
+$('legend').onclick = e => {
+  const li = e.target.closest('li'); if (!li) return;
+  const was = li.classList.contains('on');
+  document.querySelectorAll('.legend li').forEach(x => x.classList.remove('on'));
+  if (was) return highlight([]);
+  li.classList.add('on'); highlight(pickables.filter(m => m.userData.label === li.dataset.label));
+};
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('mousemove', e => {
+  const b = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables)[0];
+  $('hoverLabel').style.opacity = hit ? 1 : 0; if (hit) $('hoverLabel').textContent = hit.object.userData.label;
+});
+function setMat(m, color, opacity) { m.material.color.setHex(color); m.material.opacity = opacity; m.material.transparent = opacity < 1; m.material.emissive.setHex(0); m.material.needsUpdate = true; }
+function highlight(meshes) {
+  highlighted = meshes;
+  pickables.forEach(m => setMat(m, m.userData.base, meshes.length ? .15 : 1));
+  meshes.forEach(m => setMat(m, 0xe0362c, 1));
+}
+const clock = new THREE.Clock();
+(function loop() {
+  requestAnimationFrame(loop);
+  const t = clock.getElapsedTime();
+  highlighted.forEach(m => m.material.emissive.setRGB(.35 + .35 * Math.sin(t * 4), 0, 0));
+  stepZoom(); controls.update(); renderer.render(scene, camera);
+})();
+new ResizeObserver(() => { const w = viewer.clientWidth, h = viewer.clientHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }).observe(viewer);
+
+/* =========================================================
+   3. DIAGNOSIS — draft knowledge base (final: AI + online data)
+   parts: [name, low, high, qty, optional?, zone-required?]
+   An entry or part only shows if its zone exists on this car.
+   ========================================================= */
+const KB = [
+  { title: 'Worn brake pads / rotors', zones: ['brakes'],
+    kw: ['brake','braking','grind','grinding','squeal','squeak','squealing','stopping','pedal','screech'],
+    why: 'Brake pads wear down until the metal backing plate rubs on the rotor, which causes grinding or squealing. Left too long, the rotors get scored and must be replaced too. Hybrids and EVs wear pads more slowly thanks to regenerative braking, but their rotors can rust and seize instead.',
+    parts: [['Brake pads (front axle set)', 30, 80, 1], ['Brake rotors', 40, 120, 2], ['Brake caliper (if sticking or leaking)', 50, 150, 1, true]] },
+  { title: 'Weak 12V battery or failing starter', zones: ['battery', 'starter'],
+    kw: ['start','starting','crank','click','clicking','dead','wont','won\'t','no power','jump','turn on','ready'],
+    why: 'A single click or rapid clicking usually means the 12V battery is too weak. Hybrids and EVs still need a healthy 12V battery to "wake up" the high-voltage system. On gas cars, a strong battery but a single click points to the starter motor.',
+    parts: [['12V battery', 120, 250, 1], ['Battery terminal set', 10, 25, 1, true], ['Starter motor', 100, 350, 1, true, 'starter']] },
+  { title: 'Overheating — cooling system failure', zones: ['radiator', 'engine'],
+    kw: ['overheat','overheating','hot','temperature','temp','coolant','steam','antifreeze'],
+    why: 'Overheating is most often caused by a stuck thermostat, a failing water pump, a leaking radiator or low coolant. Driving while it overheats can warp the cylinder head.',
+    parts: [['Thermostat & gasket', 15, 60, 1, false, 'engine'], ['Water / coolant pump', 40, 200, 1], ['Radiator (if leaking)', 100, 300, 1, true], ['Coolant (1 gal)', 15, 30, 2]] },
+  { title: 'Engine misfire — spark plugs / ignition coils', zones: ['engine'], skip: ['diesel'],
+    kw: ['misfire','rough','idle','shaking','shake','check engine','sputter','stumble','hesitate','hesitation','jerk'],
+    why: 'Worn spark plugs or a failing ignition coil make cylinders misfire. This causes a rough idle, shaking, loss of power and a check engine light (codes P0300–P0308).',
+    parts: [['Spark plugs (set)', 20, 80, 1], ['Ignition coil', 35, 120, 1], ['Fuel injector (if coil/plug swap does not fix)', 40, 150, 1, true]] },
+  { title: 'Diesel rough running — injectors / glow plugs / DPF', zones: ['engine', 'exhaust'], only: ['diesel'],
+    kw: ['rough','hard start','cold start','smoke','black smoke','dpf','regen','limp','misfire','shaking','check engine'],
+    why: 'Hard cold starts usually mean failed glow plugs. Black smoke and rough running point to leaking injectors. A clogged diesel particulate filter (DPF) causes power loss and limp mode.',
+    parts: [['Glow plugs (set)', 40, 160, 1], ['Fuel injector', 150, 450, 1, true], ['DPF cleaning / replacement', 300, 2000, 1, true]] },
+  { title: 'Charging system — alternator or belt', zones: ['alternator'],
+    kw: ['battery light','alternator','dim','dimming','flicker','charging','whine','belt','dies while driving'],
+    why: 'If the battery warning light comes on or the lights dim while driving, the alternator is not charging. A slipping or cracked serpentine belt causes the same symptom.',
+    parts: [['Alternator', 120, 400, 1], ['Serpentine belt', 20, 60, 1], ['Belt tensioner', 30, 90, 1, true]] },
+  { title: 'Hybrid battery degradation', zones: ['hv_battery'], only: ['hybrid', 'phev'],
+    kw: ['hybrid battery','hybrid system','check hybrid','battery','ev mode','mpg','mileage','economy','fan noise','ready','reduced power','range'],
+    why: 'As hybrid cells age they hold less charge. You see more engine running, lower fuel economy and eventually a "Check Hybrid System" warning. A clogged battery cooling fan (usually under the rear seat) speeds this up and is a cheap first fix.',
+    parts: [['Hybrid battery cooling fan / filter clean', 50, 150, 1], ['Reconditioned hybrid battery pack', 1200, 2500, 1, true], ['New OEM hybrid battery pack', 2500, 4500, 1, true]] },
+  { title: 'EV battery / range loss', zones: ['hv_battery'], only: ['ev'],
+    kw: ['range','battery','degrad','drain','kwh','miles','battery warning','reduced power','turtle'],
+    why: 'Some range loss over the years is normal (about 1–2% per year). A sudden drop or a battery warning usually points to a failing cell module, or to a battery thermal-management (coolant) fault.',
+    parts: [['Battery coolant service', 40, 120, 1], ['Battery module replacement', 1000, 4000, 1, true], ['Full battery pack', 6000, 16000, 1, true]] },
+  { title: 'Charging problem', zones: ['charge_port'],
+    kw: ['charge','charging','charger','plug','port','wont charge','won\'t charge','j1772','supercharg'],
+    why: 'Most charging failures come from a damaged or dirty charge port, a faulty charging cable or wall unit, or a failed on-board charger (OBC). Test with a different charger first.',
+    parts: [['Charge port assembly', 150, 450, 1], ['Portable charging cable', 150, 350, 1, true], ['On-board charger module', 800, 2200, 1, true]] },
+  { title: 'Drive motor / inverter fault', zones: ['motor'],
+    kw: ['whine','humming','hum','motor','inverter','reduced power','turtle','clunk on acceleration','power loss','jerk'],
+    why: 'A rising whine or grinding from the drive unit usually means worn reduction-gear bearings. Sudden power loss with a warning is more often an inverter fault or a failed motor mount.',
+    parts: [['Drive unit / motor mount', 40, 180, 1], ['Inverter coolant service', 20, 60, 1], ['Drive unit (remanufactured)', 2000, 5500, 1, true]] },
+  { title: 'Driveline — driveshaft, U-joints or differential', zones: ['driveline'],
+    kw: ['clunk','driveshaft','u-joint','differential','diff','howl','whine at speed','vibration on acceleration','clicking when turning','click turning','cv'],
+    why: 'A clunk when shifting into gear or a vibration under acceleration points to a worn U-joint or driveshaft. A howl that changes with speed is the differential. Clicking while turning is a worn CV axle.',
+    parts: [['CV axle', 60, 200, 1], ['U-joint', 20, 60, 1, true], ['Differential fluid', 20, 50, 1], ['Carrier bearing', 40, 120, 1, true]] },
+  { title: 'Worn suspension components', zones: ['suspension'],
+    kw: ['clunk','clunking','bump','bumps','bouncy','bounce','knock','rattle','suspension','pothole','nose dive'],
+    why: 'Clunking over bumps usually comes from worn sway bar links, ball joints or struts. Too much bouncing means the struts or shocks no longer control the springs. Heavy EVs and trucks wear these faster.',
+    parts: [['Sway bar end links (pair)', 25, 70, 1], ['Strut / shock assembly', 80, 220, 2], ['Lower ball joint', 25, 80, 1, true]] },
+  { title: 'Exhaust leak / muffler failure', zones: ['exhaust'],
+    kw: ['exhaust','loud','rumble','muffler','rattle under','fumes','roar'],
+    why: 'A rusted muffler, a cracked pipe or a blown gasket lets exhaust escape early, making the car much louder. Leaks near the cabin can let fumes in, so fix it promptly.',
+    parts: [['Muffler', 60, 200, 1], ['Exhaust gasket set', 10, 30, 1], ['Exhaust pipe section', 40, 150, 1, true]] },
+  { title: 'Transmission slipping', zones: ['transmission'],
+    kw: ['transmission','slip','slipping','shift','shifting','gear','gears','delayed','rpm jumps'],
+    why: 'Low or burnt transmission fluid is the most common cause of slipping and delayed shifts. Faulty shift solenoids come next. Internal clutch wear needs a rebuild.',
+    parts: [['Transmission fluid (5 qt)', 30, 70, 1], ['Transmission filter kit', 20, 60, 1], ['Shift solenoid', 50, 200, 1, true]] },
+  { title: 'Tire / wheel balance problem', zones: ['wheels'],
+    kw: ['vibration','vibrate','vibrates','highway','steering wheel shakes','wobble','tire','tyre','tires'],
+    why: 'Vibration that starts at highway speed is usually a wheel out of balance or a damaged tire. Vibration only while braking points to warped rotors.',
+    parts: [['Wheel balancing (service, per wheel)', 15, 25, 4], ['Tire (if damaged)', 80, 250, 1, true]] },
+  { title: 'A/C not cooling', zones: ['ac'],
+    kw: ['ac','a/c','air conditioning','warm air','not cold','aircon','air con'],
+    why: 'Usually low refrigerant from a small leak. If the refrigerant level is fine, the compressor (or its clutch on gas cars) has failed.',
+    parts: [['Refrigerant recharge kit', 40, 70, 1], ['A/C compressor', 200, 600, 1, true]] },
+  { title: 'Fuel system / emissions sensor fault', zones: ['fuel'],
+    kw: ['fuel','gas smell','mileage','mpg','economy','o2','oxygen','emissions','gas cap','evap'],
+    why: 'Poor fuel economy and emissions codes are often caused by a failing oxygen sensor, a loose gas cap (EVAP leak) or a weak fuel pump.',
+    parts: [['Oxygen (O2) sensor', 30, 120, 1, false, 'exhaust'], ['Gas cap', 10, 25, 1], ['Fuel pump module', 100, 400, 1, true]] },
+  { title: 'Pulling to one side — alignment or sticking caliper', zones: ['wheels', 'suspension', 'brakes'],
+    kw: ['pull','pulls','pulling','drift','alignment','crooked'],
+    why: 'Pulling is most often poor wheel alignment or uneven tire pressure. If it only pulls when braking, a caliper is sticking on one side.',
+    parts: [['Wheel alignment (service)', 80, 150, 1], ['Tie rod end', 20, 60, 1, true], ['Brake caliper', 50, 150, 1, true]] },
+  { title: 'Burning oil — valve seals / head gasket', zones: ['engine'],
+    kw: ['smoke','blue smoke','white smoke','burning oil','oil','milky'],
+    why: 'Blue smoke means oil is burning (valve seals or piston rings). Thick white smoke along with coolant loss points to a failing head gasket.',
+    parts: [['Valve cover gasket', 15, 60, 1], ['Head gasket set', 80, 300, 1, true], ['Engine oil + filter', 30, 60, 1]] },
+];
+
+const EXAMPLES = {
+  common: ['Grinding noise when braking', "Won't start, just clicks", 'Clunk over bumps', 'Steering wheel shakes on highway', 'Pulls to the left'],
+  ice: ['Engine overheating', 'Shaking at idle, check engine light'],
+  hybrid: ['Check hybrid system warning, worse mpg'],
+  ev: ['Car won\'t charge', 'Range dropped a lot', 'Whining noise when accelerating'],
+};
+function renderExamples() {
+  const list = [...EXAMPLES.common.slice(0, 3), ...(cfg?.power === 'ev' ? EXAMPLES.ev : cfg?.power === 'hybrid' || cfg?.power === 'phev' ? [...EXAMPLES.hybrid, ...EXAMPLES.ice] : EXAMPLES.ice), ...EXAMPLES.common.slice(3)];
+  $('examples').innerHTML = list.map(x => `<button class="chip">${x}</button>`).join('');
+}
+renderExamples();
+$('examples').onclick = e => { if (e.target.classList.contains('chip') && !$('problem').disabled) $('problem').value = e.target.textContent; };
+
+/* ---------- Currency: prices are stored in USD and converted with live rates ---------- */
+// Fallback rates (approximate) used if the live rate service can't be reached.
+let RATES = { USD: 1, EUR: .92, GBP: .79, CAD: 1.37, AUD: 1.52, NZD: 1.66, INR: 84, JPY: 150, CNY: 7.2, KRW: 1380, SGD: 1.34, MYR: 4.5,
+  IDR: 15800, PHP: 57, THB: 35, VND: 25000, AED: 3.67, SAR: 3.75, ZAR: 18, MXN: 18, BRL: 5.5, CHF: .88, SEK: 10.5, NOK: 10.8, DKK: 6.9, PLN: 4, TRY: 34, PKR: 280, BDT: 120, NGN: 1500, KES: 130 };
+let rateInfo = 'Approximate rates (offline)';
+const REGION_CCY = { US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', IN: 'INR', JP: 'JPY', CN: 'CNY', KR: 'KRW', SG: 'SGD', MY: 'MYR', ID: 'IDR', PH: 'PHP', TH: 'THB', VN: 'VND',
+  AE: 'AED', SA: 'SAR', ZA: 'ZAR', MX: 'MXN', BR: 'BRL', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', TR: 'TRY', PK: 'PKR', BD: 'BDT', NG: 'NGN', KE: 'KES' };
+['DE','FR','IT','ES','NL','BE','AT','IE','PT','FI','GR','LU','SK','SI','EE','LV','LT','HR','MT','CY'].forEach(r => REGION_CCY[r] = 'EUR');
+function guessCurrency() {
+  try { return REGION_CCY[new Intl.Locale(navigator.language).maximize().region] || 'USD'; } catch { return 'USD'; }
+}
+let currency = localStorage.getItem('carfix-currency') || guessCurrency();
+const ccyName = new Intl.DisplayNames(['en'], { type: 'currency' });
+function renderCurrencyOptions() {
+  if (!RATES[currency]) currency = 'USD';
+  $('currency').innerHTML = Object.keys(RATES).sort((a, b) => (a !== 'USD') - (b !== 'USD') || ccyName.of(a).localeCompare(ccyName.of(b)))
+    .map(c => `<option value="${c}">${c} — ${ccyName.of(c)}</option>`).join('');
+  $('currency').value = currency;
+  $('rateNote').textContent = currency === 'USD' ? 'Prices in US dollars' : `1 USD = ${RATES[currency].toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency} · ${rateInfo}`;
+}
+renderCurrencyOptions();
+fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json()).then(d => {
+  if (d.result !== 'success') return;
+  RATES = Object.fromEntries(Object.keys(RATES).filter(c => d.rates[c]).map(c => [c, d.rates[c]]));
+  rateInfo = 'Live rate, ' + new Date(d.time_last_update_unix * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  renderCurrencyOptions();
+  if (!$('results').classList.contains('hidden')) runDiagnosis(false);
+}).catch(() => {});
+$('currency').onchange = e => {
+  currency = e.target.value; localStorage.setItem('carfix-currency', currency);
+  renderCurrencyOptions(); if (vehicle) runDiagnosis(false);
+};
+// Round to 3 significant figures: these are estimates, not quotes.
+function money(usd) {
+  const v = usd * RATES[currency], p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(v, 1))) - 2));
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(Math.round(v / p) * p);
+}
+
+function runDiagnosis(scroll = true) {
+  const t = $('problem').value.toLowerCase().trim(); if (!t) return;
+  const mult = LUXURY.includes(vehicle.make) ? 1.4 : 1;
+  const hits = KB.filter(k => k.zones.some(z => parts[z]) && (!k.only || k.only.includes(cfg.power)) && !(k.skip || []).includes(cfg.power))
+    .map(k => ({ ...k, score: k.kw.filter(w => t.includes(w)).length })).filter(k => k.score > 0)
+    .sort((a, b) => b.score - a.score).slice(0, 3);
+  $('results').classList.remove('hidden');
+  $('resultsMeta').textContent = `${vehicle.year} ${vehicle.make} ${vehicle.model} · ${$('carSub').textContent}${mult > 1 ? ' · premium parts pricing' : ''}`;
+  document.querySelectorAll('.legend li').forEach(x => x.classList.remove('on'));
+  if (!hits.length) { highlight([]); $('resultsBody').innerHTML = '<div class="cause"><div class="n">—</div><p>No match for this vehicle yet. Try describing the noise, smell or warning light, or when it happens (e.g. "when braking", "at highway speed").</p></div>'; return; }
+  const zones = [...new Set(hits.flatMap(h => h.zones.filter(z => parts[z])))];
+  highlight(zones.flatMap(z => parts[z]));
+  const top = hits[0].score;
+  $('resultsBody').innerHTML = hits.map((h, i) => {
+    let lo = 0, hi = 0;
+    const rows = h.parts.filter(p => !p[5] || parts[p[5]]).map(([name, a, b, q, opt]) => {
+      const pl = a * q * mult, ph = b * q * mult; if (!opt) { lo += pl; hi += ph; }
+      const s = encodeURIComponent(`${vehicle.year} ${vehicle.make} ${vehicle.model} ${name.replace(/\(.*\)/, '')}`);
+      return `<tr><td>${name}${opt ? '<span class="opt">If needed</span>' : ''}</td><td>${q}</td><td class="r">${money(pl)} – ${money(ph)}</td>
+        <td class="r"><a href="https://www.google.com/search?tbm=shop&q=${s}" target="_blank" rel="noopener">Find part</a></td></tr>`;
+    }).join('');
+    const where = [...new Set(h.zones.filter(z => parts[z]).flatMap(z => parts[z].map(m => m.userData.label)))].join(' · ');
+    const tag = i === 0 ? '<span class="pill top">Most likely</span>' : `<span class="pill">${h.score >= top ? 'Equally likely' : 'Possible'}</span>`;
+    return `<div class="cause"><div class="n">0${i + 1}</div><div>
+      <h3>${h.title} ${tag}</h3><p>${h.why}</p><div class="loc">● ${where}</div>
+      <table><thead><tr><th>Part</th><th>Qty</th><th class="r">Estimate</th><th></th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr class="total"><td colspan="2" class="eyebrow">Required parts total</td><td class="r big">${money(lo)} – ${money(hi)}</td><td></td></tr></tfoot></table></div></div>`;
+  }).join('');
+  if (scroll) { $('showroom').scrollIntoView(); setTimeout(() => $('results').scrollIntoView(), 1400); }
+}
+$('diagnose-btn').onclick = () => { runDiagnosis(true); setupDealer(); };
+
+/* =========================================================
+   5. NEAREST DEALERSHIP — OpenStreetMap data (Overpass + Nominatim)
+   ========================================================= */
+const BRAND_SITE = { Acura: 'acura.com', Audi: 'audi.com', BMW: 'bmw.com', Buick: 'buick.com', Cadillac: 'cadillac.com', Chevrolet: 'chevrolet.com', Chrysler: 'chrysler.com',
+  Dodge: 'dodge.com', Ford: 'ford.com', Genesis: 'genesis.com', GMC: 'gmc.com', Honda: 'honda.com', Hyundai: 'hyundai.com', Infiniti: 'infinitiusa.com', Jeep: 'jeep.com',
+  Kia: 'kia.com', Lexus: 'lexus.com', Lincoln: 'lincoln.com', Mazda: 'mazda.com', 'Mercedes-Benz': 'mercedes-benz.com', MINI: 'mini.com', Mitsubishi: 'mitsubishi-motors.com',
+  Nissan: 'nissan-global.com', Polestar: 'polestar.com', Porsche: 'porsche.com', Ram: 'ramtrucks.com', Rivian: 'rivian.com', Subaru: 'subaru.com', Tesla: 'tesla.com',
+  Toyota: 'toyota.com', Volkswagen: 'vw.com', Volvo: 'volvocars.com' };
+// Name patterns used to match dealers in OpenStreetMap (some brands share showrooms)
+const BRAND_RE = { 'Mercedes-Benz': 'Mercedes', Volkswagen: 'Volkswagen|VW', Chevrolet: 'Chevrolet|Chevy', Ram: 'Ram|CDJR', Jeep: 'Jeep|CDJR', Dodge: 'Dodge|CDJR', Chrysler: 'Chrysler|CDJR' };
+let dealerMake = null;
+const useMiles = ['US', 'GB', 'LR', 'MM'].includes((() => { try { return new Intl.Locale(navigator.language).maximize().region; } catch { return 'US'; } })());
+
+function setupDealer() {
+  if (!vehicle || dealerMake === vehicle.make) return;
+  dealerMake = vehicle.make;
+  const isTesla = vehicle.make === 'Tesla' || vehicle.make === 'Rivian' || vehicle.make === 'Polestar';
+  $('dealerTitle').textContent = `Find a ${vehicle.make} ${isTesla ? 'service centre' : 'dealer'} near you`;
+  const site = BRAND_SITE[vehicle.make];
+  $('brandSite').href = site ? `https://www.${site}` : `https://www.google.com/search?q=${encodeURIComponent(vehicle.make + ' official site')}`;
+  $('brandSite').textContent = `${vehicle.make} official website ↗`;
+  $('dealerList').innerHTML = ''; $('dealerStatus').textContent = '';
+}
+
+$('useLoc').onclick = () => {
+  if (!navigator.geolocation) return $('dealerStatus').textContent = 'Location is not available in this browser. Enter a city or postcode instead.';
+  $('dealerStatus').textContent = 'Waiting for location permission…';
+  navigator.geolocation.getCurrentPosition(
+    p => findDealers(p.coords.latitude, p.coords.longitude),
+    () => $('dealerStatus').textContent = 'Location was not shared. Enter a city or postcode instead.',
+    { timeout: 15000, maximumAge: 600000 });
+};
+$('placeGo').onclick = async () => {
+  const q = $('place').value.trim(); if (!q) return;
+  $('dealerStatus').textContent = 'Finding that place…';
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`).then(r => r.json());
+    if (!r.length) throw 0;
+    findDealers(+r[0].lat, +r[0].lon, r[0].display_name.split(',').slice(0, 2).join(','));
+  } catch { $('dealerStatus').textContent = 'Could not find that place. Try a city name or full postcode.'; }
+};
+$('place').onkeydown = e => { if (e.key === 'Enter') $('placeGo').click(); };
+
+function distKm(a, b, c, d) {
+  const R = 6371, t = x => x * Math.PI / 180, dl = t(c - a), dn = t(d - b);
+  return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dn / 2) ** 2));
+}
+// Public OpenStreetMap query servers: try each in turn, give up on a slow one after 8 s
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q) {
+  for (const url of OVERPASS) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal });
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j.elements)) return j.elements; }
+    } catch {} finally { clearTimeout(timer); }
+  }
+  return null;
+}
+async function findDealers(lat, lon, placeName) {
+  const make = vehicle.make, pat = BRAND_RE[make] || make.replace(/[^A-Za-z ]/g, '.');
+  const words = `(^|[^A-Za-z])(${pat})([^A-Za-z]|$)`;
+  const closest = arr => {
+    const seen = new Set();
+    return arr.filter(d => d.lat && d.t.name && !seen.has(d.t.name + d.t['addr:street']) && seen.add(d.t.name + d.t['addr:street']))
+      .map(d => ({ ...d, km: distKm(lat, lon, d.lat, d.lon) })).sort((a, b) => a.km - b.km).slice(0, 3);
+  };
+  const status = km => $('dealerStatus').textContent = `Searching for ${make} dealers within ${useMiles ? Math.round(km * .621) + ' mi' : km + ' km'}${placeName ? ' of ' + placeName : ''}…`;
+  let reached = false;
+  // 1) Nominatim: search the brand name inside a box around the user, keep car dealers / service shops
+  for (const [deg, km] of [[0.5, 50], [2.5, 250]]) {
+    status(km);
+    try {
+      const vb = [lon - deg, lat + deg, lon + deg, lat - deg].join(',');
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(make)}&viewbox=${vb}&bounded=1&extratags=1&addressdetails=1&limit=40`).then(r => r.json());
+      reached = true;
+      const list = closest(res.filter(e => e.category === 'shop' && ['car', 'car_repair'].includes(e.type)).map(e => {
+        const a = e.address || {}, x = e.extratags || {};
+        return { lat: +e.lat, lon: +e.lon, t: { name: e.name, 'addr:housenumber': a.house_number, 'addr:street': a.road, 'addr:city': a.city || a.town || a.village, 'addr:postcode': a.postcode,
+          website: x.website || x['contact:website'], phone: x.phone || x['contact:phone'] } };
+      }));
+      if (list.length) return renderDealers(list, placeName);
+    } catch {}
+  }
+  // 2) Fallback: Overpass (direct OpenStreetMap tag query)
+  status(250);
+  const els = await overpass(`[out:json][timeout:25];(nwr["shop"="car"]["brand"~"^(${pat})",i](around:250000,${lat},${lon});nwr["shop"="car"]["name"~"${words}",i](around:250000,${lat},${lon}););out center tags 60;`);
+  if (els) { const list = closest(els.map(e => ({ t: e.tags || {}, lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon }))); if (list.length) return renderDealers(list, placeName); }
+  else if (!reached) { $('dealerStatus').textContent = 'The dealer search service is busy. Try again in a moment, or use the official website link above.'; return; }
+  $('dealerStatus').innerHTML = `No ${make} dealers found nearby in our map data. Use the <a href="${$('brandSite').href}" target="_blank" rel="noopener">${make} official website</a> dealer locator, or <a href="https://www.google.com/maps/search/${encodeURIComponent(make + ' dealership')}" target="_blank" rel="noopener">search Google Maps</a>.`;
+}
+function renderDealers(list, placeName) {
+  const fmt = km => useMiles ? `${(km * .621).toFixed(1)} mi` : `${km.toFixed(1)} km`;
+  $('dealerStatus').textContent = `${list.length} closest ${vehicle.make} location${list.length > 1 ? 's' : ''}${placeName ? ' to ' + placeName : ''}`;
+  $('dealerList').innerHTML = list.map(({ t, lat, lon, km }, i) => {
+    let web = t.website || t['contact:website'] || t.url;
+    if (web && !/^https?:/.test(web)) web = 'https://' + web;
+    const addr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city'], t['addr:postcode']].filter(Boolean).join(', ');
+    const phone = t.phone || t['contact:phone'];
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const safeWeb = web && /^https?:\/\/[^\s"<>]+$/.test(web) ? web : null;
+    return `<div class="dl"><div>
+        <div class="dist">${i === 0 ? 'Closest · ' : ''}${fmt(km)} away</div>
+        <h3>${esc(t.name)}</h3>
+        <div class="addr">${esc(addr || 'Address not listed')}${phone ? ' · ' + esc(phone) : ''}</div></div>
+      <div class="acts">
+        ${safeWeb ? `<a class="primary" href="${safeWeb}" target="_blank" rel="noopener">Dealer website ↗</a>` : `<a class="primary" href="https://www.google.com/search?q=${encodeURIComponent([t.name, /dealer|motors|auto/i.test(t.name) ? '' : 'dealership', t['addr:street'], t['addr:city']].filter(Boolean).join(' '))}" target="_blank" rel="noopener">Search dealer ↗</a>`}
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}" target="_blank" rel="noopener">Directions</a>
+      </div></div>`;
+  }).join('');
+}
+
+/* =========================================================
+   4. LIVE DATA — recalls & owner complaints (NHTSA)
+   ========================================================= */
+async function loadRecalls() {
+  renderExamples();
+  const box = $('recalls'); box.textContent = 'Loading…';
+  // Try the full model name, then the first word (VIN trims like "Civic EX" -> "Civic")
+  const get = async (path) => {
+    for (const md of [...new Set([vehicle.model, vehicle.model.split(' ')[0]])]) {
+      const r = await fetch(`https://api.nhtsa.gov/${path}?make=${encodeURIComponent(vehicle.make)}&model=${encodeURIComponent(md)}&modelYear=${vehicle.year}`);
+      if (r.ok) { const j = await r.json(); if ((j.results || []).length) return j; }
+    }
+    return { results: [] };
+  };
+  try {
+    const [rec, comp] = await Promise.all([get('recalls/recallsByVehicle'), get('complaints/complaintsByVehicle')]);
+    const recalls = rec.results || [], complaints = comp.results || [], counts = {};
+    complaints.forEach(c => (c.components || '').split(',').forEach(x => { x = x.trim(); if (x) counts[x] = (counts[x] || 0) + 1; }));
+    const topC = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    box.innerHTML = `<div style="display:flex;gap:48px;margin-bottom:22px"><div><div class="num">${recalls.length}</div><div class="eyebrow">Recalls</div></div><div><div class="num">${complaints.length}</div><div class="eyebrow">Owner complaints</div></div></div>` +
+      (recalls.length ? `<ul style="margin-bottom:26px">${recalls.slice(0, 3).map(r => `<li><span><b>${r.Component}</b><span class="recall">${(r.Summary || '').slice(0, 150)}…</span></span></li>`).join('')}</ul>` : '') +
+      (topC.length ? `<div class="eyebrow" style="margin-bottom:6px">Most reported problems</div><ul>${topC.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>` : '');
+  } catch { box.textContent = 'Could not load recall data for this vehicle.'; }
+}
+</script>
+</body>
+</html>
